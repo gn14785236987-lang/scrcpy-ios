@@ -43,14 +43,23 @@ def valid_microphone():
         return False
 
 if not valid_microphone():
-    apk = fetch('https://github.com/moteng-network/scrcpy-apk/releases/download/v1.0.0/scrcpy-apk-1.0.0.apk',
-                'f62ce1dce5dc702d6ce70cbe8288024c7face6172208034400003dec9643584f')
-    with zipfile.ZipFile(io.BytesIO(apk)) as source:
-        dex = source.read('classes.dex')
-    if hashlib.sha256(dex).hexdigest() != dex_sha256:
-        raise SystemExit('Microphone DEX SHA-256 mismatch')
+    try:
+        apk = fetch('https://github.com/moteng-network/scrcpy-apk/releases/download/v1.0.0/scrcpy-apk-1.0.0.apk',
+                    'f62ce1dce5dc702d6ce70cbe8288024c7face6172208034400003dec9643584f')
+        with zipfile.ZipFile(io.BytesIO(apk)) as source:
+            dex = source.read('classes.dex')
+        if hashlib.sha256(dex).hexdigest() != dex_sha256:
+            raise SystemExit('Microphone DEX SHA-256 mismatch')
+    except OSError as error:
+        # Upstream removed the APK release. Build without microphone forwarding:
+        # the placeholder makes the remote MicServer fail cleanly and the app turns the option off.
+        print(f'WARNING: microphone service unavailable ({error}); microphone forwarding disabled in this build.')
+        dex = None
     temporary = mic.with_suffix('.download')
     with zipfile.ZipFile(temporary, 'w', compression=zipfile.ZIP_DEFLATED) as output:
-        output.writestr(zipfile.ZipInfo('classes.dex', date_time=(2026, 1, 1, 0, 0, 0)), dex)
+        if dex is not None:
+            output.writestr(zipfile.ZipInfo('classes.dex', date_time=(2026, 1, 1, 0, 0, 0)), dex)
+        else:
+            output.writestr(zipfile.ZipInfo('MICROPHONE_UNAVAILABLE.txt', date_time=(2026, 1, 1, 0, 0, 0)), 'Microphone service not bundled.\n')
     temporary.replace(mic)
 print('Android services ready; binary resources remain ignored by Git.')
