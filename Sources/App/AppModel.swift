@@ -141,6 +141,7 @@ private final class ProfileStore {
             core.onStatus = { [weak self] text in Task { @MainActor in guard let self, self.generation == token, !self.ready else { return }; switch text {
                 case "Connecting to ADB · allow debugging on Android": self.status = L("正在连接 ADB · 请在 Android 允许调试","Connecting to ADB · allow debugging on Android")
                 case "Preparing remote services": self.status = L("正在准备远端服务","Preparing remote services")
+                case "Creating DeX display": self.status = L("正在创建 DeX 桌面","Creating DeX display")
                 default: self.status = text.hasPrefix("Receiving ") ? L("正在接收画面","Receiving video") : text
                 } } }
             core.onFailure = { [weak self] error in Task { @MainActor in guard let self, self.generation == token else { return }; self.disconnect(message: error.localizedDescription) } }

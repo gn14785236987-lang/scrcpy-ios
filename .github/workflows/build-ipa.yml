@@ -1,0 +1,31 @@
+name: Build unsigned IPA
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["site/**", "docs/**", "appstore/**", "**.md"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          brew install xcodegen || true
+          command -v cmake || brew install cmake
+      - name: Build device IPA (unsigned)
+        run: scripts/build-ios.sh device
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scrcpy-DeX-unsigned-ipa
+          path: build/Scrcpy-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30

@@ -53,15 +53,21 @@ public final class ScrcpySession {
         adb.onClose = { [weak self] error in self?.fail(error) }
         try adb.connect(); guard active else { return }
         onStatus?("Preparing remote services")
-        let remote = try RemoteSettings(connection: adb, serverPath: serverPath, micPath: micPath, warning: { [weak self] in self?.onWarning?($0) }, failure: { [weak self] in self?.fail($0) })
+        let remote = try RemoteSettings(connection: adb, serverPath: serverPath, micPath: micPath, dex: profile.dexMode, warning: { [weak self] in self?.onWarning?($0) }, failure: { [weak self] in self?.fail($0) })
         lock.withValue { settings = remote }; guard active else { remote.cancel(); return }
         remote.send(profile.stayAwake ? "w1" : "w0")
-        if profile.syncRotation && !profile.viewOnly { remote.send(lock.withValue { lastLandscape } ? "1" : "0") }
+        if profile.syncRotation && !profile.viewOnly && !profile.dexMode { remote.send(lock.withValue { lastLandscape } ? "1" : "0") }
+        var displayArgument = ""
+        if profile.dexMode {
+            onStatus?("Creating DeX display")
+            let displayID = try createDexDisplay(adb, spec: profile.dexDisplay)
+            displayArgument = " display_id=\(displayID)"
+        }
         try push(adb, path: serverPath, data: Data(contentsOf: serverURL))
         guard active else { return }
         // The high bit is reserved by scrcpy's scid parser.
         let scid = String(format: "%08x", UInt32.random(in: 1...0x7fffffff))
-        let command = "CLASSPATH=\(serverPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=false clipboard_autosync=false power_on=true max_size=\(profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false"
+        let command = "CLASSPATH=\(serverPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=false clipboard_autosync=false power_on=true max_size=\(profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false\(displayArgument)"
         let shell = try adb.open("shell:" + owned(command)); lock.withValue { videoShell = shell }; drain(shell, name: "Video")
         let video = try openSocket(adb, name: "scrcpy_" + scid)
         guard try video.read(1)[0] == 0 else { throw ScrcpyError.message("Invalid video handshake") }
@@ -89,6 +95,25 @@ public final class ScrcpySession {
             onVideo?(frame)
             if !frame.config && lock.withValue({ !rendered }) { lock.withValue { rendered = true }; onReady?(name) }
         }
+    }
+    /// Creates an Android overlay display (Samsung starts DeX on it), switches it to freeform
+    /// windowing (mode 5) and returns its display id. RemoteSettings removes it on exit.
+    private func createDexDisplay(_ adb: AdbConnection, spec: String) throws -> Int {
+        guard Profile.validDexDisplay(spec) else { throw ScrcpyError.message("Invalid DeX display") }
+        let script = #"m(){ r=0; for x in $(dumpsys display </dev/null | grep -o 'mDisplayId=[0-9]*'); do v=${x#mDisplayId=}; [ -n "$v" ] && [ "$v" -gt "$r" ] && r=$v; done; echo $r; }; settings delete global overlay_display_devices </dev/null >/dev/null; sleep 1; b=$(m); settings put global overlay_display_devices "#
+            + spec
+            + #" </dev/null; n=0; i=0; while [ $i -lt 40 ]; do n=$(m); [ "$n" -gt "$b" ] && break; n=0; sleep 0.25; i=$((i+1)); done; [ "$n" -gt 0 ] && wm set-display-windowing-mode -d "$n" 5 </dev/null; echo "DEXID:$n""#
+        let shell = try adb.open("shell:" + script)
+        var output = Data()
+        do { while active { output += try shell.readChunk() } } catch { }
+        shell.close()
+        guard active else { throw ScrcpyError.message("Cancelled") }
+        let text = String(decoding: output, as: UTF8.self)
+        guard let line = text.components(separatedBy: "\n").first(where: { $0.hasPrefix("DEXID:") }),
+              let id = Int(line.dropFirst(6).trimmingCharacters(in: .whitespacesAndNewlines)), id > 0 else {
+            throw ScrcpyError.message("DeX display was not created (needs Samsung One UI 8+): \(text.suffix(300))")
+        }
+        return id
     }
     private func openSocket(_ adb: AdbConnection, name: String) throws -> AdbStream {
         for _ in 0..<100 {
@@ -121,14 +146,14 @@ public final class ScrcpySession {
     public func paste(_ text: String) throws { send(try Control.paste(text)) }
     public func expandSettings() { send(Data([6])) }
     public func orientation(landscape: Bool) {
-        let remote = lock.withValue { () -> RemoteSettings? in lastLandscape = landscape; return !closing && profile.syncRotation && !profile.viewOnly ? settings : nil }
+        let remote = lock.withValue { () -> RemoteSettings? in lastLandscape = landscape; return !closing && profile.syncRotation && !profile.viewOnly && !profile.dexMode ? settings : nil }
         remote?.send(landscape ? "1" : "0")
     }
     public func setSyncRotation(_ value: Bool) {
-        let tuple = lock.withValue { () -> (RemoteSettings?, Bool) in profile.syncRotation = value; return (!closing && !profile.viewOnly ? settings : nil, lastLandscape) }
+        let tuple = lock.withValue { () -> (RemoteSettings?, Bool) in profile.syncRotation = value; return (!closing && !profile.viewOnly && !profile.dexMode ? settings : nil, lastLandscape) }
         tuple.0?.send(value ? (tuple.1 ? "1" : "0") : "r")
     }
-    public func rotate(right: Bool) { lock.withValue { !closing && !profile.viewOnly ? settings : nil }?.send(right ? "R" : "L") }
+    public func rotate(right: Bool) { lock.withValue { !closing && !profile.viewOnly && !profile.dexMode ? settings : nil }?.send(right ? "R" : "L") }
     public func setAwake(_ value: Bool) { let remote = lock.withValue { () -> RemoteSettings? in profile.stayAwake = value; return !closing ? settings : nil }; remote?.send(value ? "w1" : "w0") }
     public func setAudio(_ value: Bool) {
         let epoch = lock.withValue { () -> Int in profile.forwardAudio = value; audioEpoch += 1; return audioEpoch }

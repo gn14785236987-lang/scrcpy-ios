@@ -135,6 +135,12 @@ struct RootView: View {
                     Toggle(L("转发本机麦克风","Forward local microphone"),isOn:model.option(\.forwardMic)).disabled(model.profile.viewOnly)
                     Toggle(L("同步远端屏幕方向","Sync remote orientation"),isOn:model.option(\.syncRotation)).disabled(model.profile.viewOnly)
                     Toggle(L("充电时保持远端唤醒","Keep remote awake while charging"),isOn:model.option(\.stayAwake))
+                    Divider().overlay(Theme.muted.opacity(0.15))
+                    Toggle(L("DeX 桌面模式（三星 One UI 8+）","DeX desktop mode (Samsung One UI 8+)"),isOn:model.option(\.dexMode)).accessibilityIdentifier("dexMode")
+                    if model.profile.dexMode {
+                        FormField(title:L("DeX 显示 · 宽x高/DPI","DeX display · WxH/DPI"),text:$model.profile.dexDisplay,id:"dexDisplay",numeric:false)
+                        Text(L("连接时在手机上创建额外显示屏并开启可拖动视窗，断开时自动移除。手机屏幕需保持亮着；最长边建议设为 0 或不小于 DeX 宽度。","Creates an extra display with freeform windows on connect and removes it on disconnect. Keep the phone screen on; set Max edge to 0 or at least the DeX width.")).font(.system(size:11)).foregroundStyle(Theme.muted)
+                    }
                 }.font(.system(size:14))
                 Text(L("从远控画面边缘滑动：左右返回、底部 Home、顶部控制中心。iOS 版通过网络 ADB 连接。","Swipe inward at the remote picture edges: Back on either side, Home at the bottom, control center at the top. iOS connects over network ADB.")).font(.system(size:11)).foregroundStyle(Theme.muted).frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,4)
             }.padding(.horizontal,16).padding(.top,12).padding(.bottom,18).frame(maxWidth:650)

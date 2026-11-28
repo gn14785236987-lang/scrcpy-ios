@@ -35,6 +35,9 @@ public struct Profile: Codable, Identifiable, Equatable {
     public var forwardAudio = true
     public var forwardMic = false
     public var stayAwake = true
+    /// Samsung DeX on an overlay display (One UI 8+): create it, switch it to freeform windows, mirror it.
+    public var dexMode = false
+    public var dexDisplay = "1920x1334/180"
     public init() {}
     public init(from decoder: Decoder) throws {
         self.init(); let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -52,10 +55,16 @@ public struct Profile: Codable, Identifiable, Equatable {
         forwardAudio = try values.decodeIfPresent(Bool.self, forKey: .forwardAudio) ?? forwardAudio
         forwardMic = try values.decodeIfPresent(Bool.self, forKey: .forwardMic) ?? forwardMic
         stayAwake = try values.decodeIfPresent(Bool.self, forKey: .stayAwake) ?? stayAwake
+        dexMode = try values.decodeIfPresent(Bool.self, forKey: .dexMode) ?? dexMode
+        dexDisplay = try values.decodeIfPresent(String.self, forKey: .dexDisplay) ?? dexDisplay
     }
     public func validate() throws {
         guard !host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !host.contains("://"), !host.contains(where: { $0.isWhitespace || $0 == "/" }), (1...65535).contains(port) else { throw ScrcpyError.message("Invalid host or ADB port") }
         guard (maxSize == 0 || (256...8192).contains(maxSize)), (1...100).contains(bitrate), (1...120).contains(fps), ["h264", "h265"].contains(codec) else { throw ScrcpyError.message("Invalid video settings") }
+        guard !dexMode || Profile.validDexDisplay(dexDisplay) else { throw ScrcpyError.message("Invalid DeX display, use WIDTHxHEIGHT/DPI such as 1920x1334/180") }
+    }
+    public static func validDexDisplay(_ value: String) -> Bool {
+        value.range(of: "^[0-9]{3,4}x[0-9]{3,4}/[0-9]{2,3}$", options: .regularExpression) != nil
     }
 }
 
