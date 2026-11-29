@@ -67,7 +67,7 @@ public final class ScrcpySession {
         guard active else { return }
         // The high bit is reserved by scrcpy's scid parser.
         let scid = String(format: "%08x", UInt32.random(in: 1...0x7fffffff))
-        let command = "CLASSPATH=\(serverPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=false clipboard_autosync=false power_on=true max_size=\(profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false\(displayArgument)"
+        let command = "CLASSPATH=\(serverPath) app_process / com.genymobile.scrcpy.Server 5.0.1 scid=\(scid) tunnel_forward=true audio=false video=true cleanup=false clipboard_autosync=false power_on=true max_size=\(profile.dexMode ? 0 : profile.maxSize) video_bit_rate=\(profile.bitrate * 1000000) max_fps=\(profile.fps) video_codec=\(profile.codec) control=\(!profile.viewOnly) stay_awake=false\(displayArgument)"
         let shell = try adb.open("shell:" + owned(command)); lock.withValue { videoShell = shell }; drain(shell, name: "Video")
         let video = try openSocket(adb, name: "scrcpy_" + scid)
         guard try video.read(1)[0] == 0 else { throw ScrcpyError.message("Invalid video handshake") }

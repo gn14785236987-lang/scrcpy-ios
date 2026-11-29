@@ -139,7 +139,7 @@ struct RootView: View {
                     Toggle(L("DeX 桌面模式（三星 One UI 8+）","DeX desktop mode (Samsung One UI 8+)"),isOn:model.option(\.dexMode)).accessibilityIdentifier("dexMode")
                     if model.profile.dexMode {
                         FormField(title:L("DeX 显示 · 宽x高/DPI","DeX display · WxH/DPI"),text:$model.profile.dexDisplay,id:"dexDisplay",numeric:false)
-                        Text(L("连接时在手机上创建额外显示屏并开启可拖动视窗，断开时自动移除。手机屏幕需保持亮着；最长边建议设为 0 或不小于 DeX 宽度。","Creates an extra display with freeform windows on connect and removes it on disconnect. Keep the phone screen on; set Max edge to 0 or at least the DeX width.")).font(.system(size:11)).foregroundStyle(Theme.muted)
+                        Text(L("连接时在手机上创建额外显示屏并开启可拖动视窗，断开时自动移除。手机屏幕需保持亮着。DeX 模式不缩放画面；分辨率建议设为 iPad 原生（iPad 第 10 代：2360x1640），DPI 越小字越小。","Creates an extra display with freeform windows on connect and removes it on disconnect. Keep the phone screen on. DeX mode streams at full resolution; use the iPad native size (iPad 10th gen: 2360x1640). Lower DPI = smaller text.")).font(.system(size:11)).foregroundStyle(Theme.muted)
                     }
                 }.font(.system(size:14))
                 Text(L("从远控画面边缘滑动：左右返回、底部 Home、顶部控制中心。iOS 版通过网络 ADB 连接。","Swipe inward at the remote picture edges: Back on either side, Home at the bottom, control center at the top. iOS connects over network ADB.")).font(.system(size:11)).foregroundStyle(Theme.muted).frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,4)

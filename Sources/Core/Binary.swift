@@ -37,7 +37,7 @@ public struct Profile: Codable, Identifiable, Equatable {
     public var stayAwake = true
     /// Samsung DeX on an overlay display (One UI 8+): create it, switch it to freeform windows, mirror it.
     public var dexMode = false
-    public var dexDisplay = "1920x1334/180"
+    public var dexDisplay = "2360x1640/220"
     public init() {}
     public init(from decoder: Decoder) throws {
         self.init(); let values = try decoder.container(keyedBy: CodingKeys.self)
