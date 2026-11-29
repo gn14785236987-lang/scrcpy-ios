@@ -5,7 +5,7 @@ on:
     paths-ignore: ["site/**", "docs/**", "appstore/**", "**.md"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: build-ipa
   cancel-in-progress: true
@@ -29,3 +29,10 @@ jobs:
           path: build/Scrcpy-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+      - name: Publish as "latest" release (direct download on iPad)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/Scrcpy-unsigned.ipa Scrcpy-DeX.ipa
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Scrcpy-DeX.ipa --target "$GITHUB_SHA" --title "Latest build (${GITHUB_SHA::7})" --notes "Unsigned IPA with DeX mode. Install with SideStore."
